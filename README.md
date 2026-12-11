@@ -24,6 +24,14 @@ each pool post liked from the same account.
 reads. The score is the posts' own engagement: likes + 2 × reposts +
 2 × quotes, read through FxTwitter.
 
+Why these four pool posts: the farming-game thread is the newest pool post
+and the only bounty announcement in the set, while Shelf-Made Tycoon, Heyron
+and Solo are the three strongest builder receipts in the pool — a Steam game
+grossing real money, a hosted-agent business with Stripe-verified revenue,
+and a desktop app shipped by someone who never opened an IDE. Each quote was
+written for the post it answers, not copied from the other three, and each
+pool post was liked from the same account before submitting.
+
 ## Run it locally
 
 ```sh

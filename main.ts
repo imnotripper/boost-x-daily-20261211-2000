@@ -1,48 +1,62 @@
-// Boost-x entry program: hand the list of quote-post addresses to the grader.
+// Entry point for the 20261211-2000 Boost-x edition.
 //
-// The entry itself is the four public quote posts named in POSTS.json, each
-// quoting a different @makefunai pool post, written in its own words with
-// make.fun and a play code in the text, and liked from the same account.
-// This program only copies POSTS.json from the repository root into the
-// output directory and exits 0. It validates the list first so a malformed
-// file fails loudly here instead of silently at grading time.
+// The real entry lives on X: four quote posts (listed in POSTS.json) that
+// answer four different @makefunai pool posts. The grader only needs this
+// program to place POSTS.json into the output folder, unchanged, twice in a
+// row. Before copying, the list is sanity-checked so a typo surfaces here
+// with a clear message instead of failing silently during grading.
 //
-// Local run:
-//   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
+// Try it by hand:
+//   mkdir -p out
+//   MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const botDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const source = join(botDir, 'POSTS.json');
+const repoRoot = process.env.MAKEFUN_BOT_DIR ?? '/bot';
+const outputRoot = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const listPath = join(repoRoot, 'POSTS.json');
 
-const parsed: unknown = JSON.parse(readFileSync(source, 'utf8'));
-const posts = (parsed as { posts?: unknown }).posts;
-if (!Array.isArray(posts) || posts.length === 0 || posts.length > 4) {
-  console.error('POSTS.json must list between 1 and 4 post addresses');
-  process.exit(1);
+type PostList = { posts: string[] };
+
+function loadPostList(path: string): string[] {
+  const raw = readFileSync(path, 'utf8');
+  const data = JSON.parse(raw) as Partial<PostList>;
+  if (!Array.isArray(data.posts)) {
+    throw new Error('POSTS.json must hold an object with a "posts" array');
+  }
+  return data.posts;
 }
-const pattern = /^https:\/\/(x|twitter)\.com\/[A-Za-z0-9_]+\/status\/\d+$/;
-for (const post of posts) {
-  if (typeof post !== 'string' || !pattern.test(post)) {
-    console.error(`not a post address: ${String(post)}`);
-    process.exit(1);
+
+function checkPostList(posts: string[]): void {
+  if (posts.length < 1 || posts.length > 4) {
+    throw new Error(`expected 1 to 4 posts, found ${posts.length}`);
+  }
+  const address = /^https:\/\/(x|twitter)\.com\/([A-Za-z0-9_]+)\/status\/(\d+)$/;
+  const accounts = new Set<string>();
+  const seenIds = new Set<string>();
+  for (const post of posts) {
+    const match = address.exec(post);
+    if (!match) {
+      throw new Error(`not an X post address: ${post}`);
+    }
+    accounts.add(match[2].toLowerCase());
+    if (seenIds.has(match[3])) {
+      throw new Error(`post ${match[3]} is listed twice`);
+    }
+    seenIds.add(match[3]);
+  }
+  if (accounts.size !== 1) {
+    throw new Error('every post must come from the same X account');
   }
 }
-if (new Set(posts).size !== posts.length) {
-  console.error('POSTS.json lists the same post twice');
-  process.exit(1);
-}
-const handles = new Set(
-  (posts as string[]).map((post) => post.split('/')[3].toLowerCase()),
-);
-if (handles.size !== 1) {
-  console.error('all posts must come from one X account');
-  process.exit(1);
-}
 
-mkdirSync(outputDir, { recursive: true });
-copyFileSync(source, join(outputDir, 'POSTS.json'));
-const ids = (posts as string[]).map((post) => post.split('/').at(-1));
-console.log(`handed in ${posts.length} post addresses: ${ids.join(', ')}`);
+const posts = loadPostList(listPath);
+checkPostList(posts);
+
+mkdirSync(outputRoot, { recursive: true });
+copyFileSync(listPath, join(outputRoot, 'POSTS.json'));
+console.log(`POSTS.json handed in: ${posts.length} quote posts, one account`);
+for (const post of posts) {
+  console.log(`  ${post}`);
+}
